@@ -1,1 +1,7 @@
+# Third-party dependencies
 Pillow>=10.0.0
+
+# Standard library dependencies (included with Python - no installation needed):
+# - tkinter (GUI framework - must be included with your Python installation)
+# - json (JSON serialization)
+# - os (Operating system interface)

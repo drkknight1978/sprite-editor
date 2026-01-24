@@ -16,19 +16,36 @@ A retro-style sprite sheet editor with ZX Spectrum color palette, built with Pyt
 
 ### Prerequisites
 
-- Python 3.8+
-- [uv](https://docs.astral.sh/uv/) package manager
+- Python 3.8+ with tkinter support
+- Package manager: uv or pip
+
+**Note for macOS users:** Due to tkinter/Tcl requirements for GUI applications, using system Python with standard venv is recommended over uv's standalone Python.
 
 ### Setup
 
-1. Clone or download this repository
-2. Create a virtual environment and install dependencies with uv:
+**Option 1: Using system Python (Recommended for macOS)**
 
 ```bash
-# Create virtual environment and install dependencies
+# Create virtual environment with system Python
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+**Option 2: Using uv (may require additional tkinter setup)**
+
+```bash
+# If you have tkinter installed system-wide
 uv venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+source .venv/bin/activate
 uv pip install -e .
+```
+
+**Option 3: Install Python with tkinter via Homebrew**
+
+```bash
+brew install python-tk@3.12
+# Then use Option 1 or 2 above
 ```
 
 ## Usage

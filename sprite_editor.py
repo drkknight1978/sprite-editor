@@ -101,20 +101,20 @@ class SpriteEditor:
 
         # Paint canvas
         self.paint_frame = ttk.Frame(left_frame, relief=tk.SUNKEN, borderwidth=2)
-        self.paint_frame.pack(fill=tk.BOTH, expand=True)
+        self.paint_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
         self.paint_canvas = tk.Canvas(
             self.paint_frame,
             bg="#000000",
             highlightthickness=0
         )
-        self.paint_canvas.pack(fill=tk.BOTH, expand=True)
+        self.paint_canvas.pack(padx=2, pady=2)
         self.paint_canvas.bind("<Button-1>", self.start_paint)
         self.paint_canvas.bind("<B1-Motion>", self.paint_pixel)
         self.paint_canvas.bind("<ButtonRelease-1>", self.stop_paint)
 
         # Right side - Sprite sheet preview
-        right_frame = ttk.Frame(top_frame, relief=tk.SUNKEN, borderwidth=2)
+        right_frame = ttk.Frame(top_frame)
         right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, padx=(5, 0))
 
         ttk.Label(right_frame, text="Sprite Sheet Preview", font=("Arial", 10, "bold")).pack(pady=5)
@@ -132,7 +132,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=350,
+            width=450,
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
@@ -151,17 +151,16 @@ class SpriteEditor:
 
         self.color_buttons = []
         for i, color in enumerate(self.COLORS):
-            btn = tk.Button(
-                color_frame,
-                bg=color,
-                width=8,
-                height=2,
-                relief=tk.RAISED,
-                borderwidth=3,
-                command=lambda c=color, idx=i: self.select_color(c, idx)
-            )
-            btn.pack(side=tk.LEFT, padx=3, pady=5)
-            self.color_buttons.append(btn)
+            # Create a frame to hold the canvas (color swatch)
+            btn_frame = tk.Frame(color_frame, relief=tk.RAISED, borderwidth=3)
+            btn_frame.pack(side=tk.LEFT, padx=3, pady=5)
+
+            # Create canvas for color display
+            canvas = tk.Canvas(btn_frame, width=60, height=40, highlightthickness=0, bg=color)
+            canvas.pack()
+            canvas.bind("<Button-1>", lambda e, c=color, idx=i: self.select_color(c, idx))
+
+            self.color_buttons.append(btn_frame)
 
         # Highlight default color (white)
         self.color_buttons[7].config(relief=tk.SUNKEN, borderwidth=4)
@@ -351,8 +350,13 @@ class SpriteEditor:
         if not any(self.sprites):
             return
 
-        preview_scale = 2  # Scale for preview
+        # Calculate preview scale to fit 10 sprites nicely (with spacing)
+        # Available width: ~430 pixels (450 - margins)
+        # For 10 sprites: (430 - margins - spacing) / (10 * sprite_size)
+        available_width = 430
         sprite_spacing = 2
+        margins = 20
+        preview_scale = max(1, int((available_width - margins - (self.MAX_SPRITES_PER_ROW - 1) * sprite_spacing) / (self.MAX_SPRITES_PER_ROW * self.sprite_size)))
 
         y_offset = 10
         max_width = 0
