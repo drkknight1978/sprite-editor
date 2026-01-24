@@ -62,14 +62,16 @@ class SpriteEditor:
         """Update window size to fit the fixed-size grid"""
         # Calculate based on fixed grid size
         canvas_size = self.sprite_size * self.pixel_scale
-        preview_width = 900  # Wider to show full sprite sheet (10 sprites per row)
+        preview_width = 920  # Wider to show full sprite sheet (10 sprites per row)
         controls_height = 200
-        padding = 100
+        padding = 120  # Extra padding for scrollbars and borders
 
         window_width = canvas_size + preview_width + padding
         window_height = canvas_size + controls_height + padding
 
         self.root.geometry(f"{window_width}x{window_height}")
+        # Force window to update after geometry change
+        self.root.update_idletasks()
 
     def setup_ui(self):
         """Set up the user interface"""
