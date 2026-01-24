@@ -57,7 +57,7 @@ class SpriteEditor:
         """Update window size to fit the fixed-size grid"""
         # Calculate based on fixed grid size
         canvas_size = self.sprite_size * self.pixel_scale
-        preview_width = 500
+        preview_width = 700  # 675 + some padding for scrollbars
         controls_height = 200
         padding = 100
 
@@ -92,7 +92,7 @@ class SpriteEditor:
 
         # Left side - Paint area with controls
         left_frame = ttk.Frame(top_frame)
-        left_frame.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 0))
+        left_frame.pack(side=tk.LEFT, padx=(0, 0))
 
         # Paint area controls
         controls_frame = ttk.Frame(left_frame)
@@ -118,14 +118,14 @@ class SpriteEditor:
 
         # Paint canvas
         self.paint_frame = ttk.Frame(left_frame, relief=tk.SUNKEN, borderwidth=2)
-        self.paint_frame.pack(fill=tk.BOTH, expand=True)
+        self.paint_frame.pack()
 
         self.paint_canvas = tk.Canvas(
             self.paint_frame,
             bg="#000000",
             highlightthickness=0
         )
-        self.paint_canvas.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
+        self.paint_canvas.pack()
         self.paint_canvas.bind("<Button-1>", self.start_paint)
         self.paint_canvas.bind("<B1-Motion>", self.paint_pixel)
         self.paint_canvas.bind("<ButtonRelease-1>", self.stop_paint)
@@ -149,7 +149,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=450,
+            width=675,  # 1.5x the original 450
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
@@ -273,6 +273,10 @@ class SpriteEditor:
 
         canvas_size = self.sprite_size * self.pixel_scale
         self.paint_canvas.config(width=canvas_size, height=canvas_size)
+        # Make the frame match the canvas size exactly
+        self.paint_frame.config(width=canvas_size + 4, height=canvas_size + 4)  # +4 for border (2px each side)
+        # Match preview canvas height to paint frame height
+        self.preview_canvas.config(height=canvas_size + 4)
 
         # Draw grid
         for x in range(self.sprite_size + 1):
