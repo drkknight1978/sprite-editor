@@ -91,11 +91,11 @@ class SpriteEditor:
 
         # Left side - Paint area with controls
         left_frame = ttk.Frame(top_frame)
-        left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 5))
+        left_frame.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 0))
 
         # Paint area controls
         controls_frame = ttk.Frame(left_frame)
-        controls_frame.pack(fill=tk.X, pady=(0, 5))
+        controls_frame.pack(fill=tk.X, pady=(0, 0))
 
         # Sprite size selection
         ttk.Label(controls_frame, text="Sprite Size:").pack(side=tk.LEFT, padx=5)
@@ -117,14 +117,14 @@ class SpriteEditor:
 
         # Paint canvas
         self.paint_frame = ttk.Frame(left_frame, relief=tk.SUNKEN, borderwidth=2)
-        self.paint_frame.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        self.paint_frame.pack(fill=tk.BOTH, expand=True)
 
         self.paint_canvas = tk.Canvas(
             self.paint_frame,
             bg="#000000",
             highlightthickness=0
         )
-        self.paint_canvas.pack(padx=2, pady=2)
+        self.paint_canvas.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         self.paint_canvas.bind("<Button-1>", self.start_paint)
         self.paint_canvas.bind("<B1-Motion>", self.paint_pixel)
         self.paint_canvas.bind("<ButtonRelease-1>", self.stop_paint)
@@ -293,7 +293,7 @@ class SpriteEditor:
 
         dialog = tk.Toplevel(self.root)
         dialog.title("New Sprite")
-        dialog.geometry("300x150")
+        dialog.geometry("350x200")
         dialog.transient(self.root)
         dialog.grab_set()
 
@@ -308,9 +308,19 @@ class SpriteEditor:
             self.new_sprite()
             dialog.destroy()
 
-        ttk.Button(dialog, text="Save current sprite and create new", command=save_and_new).pack(pady=5, padx=20, fill=tk.X)
-        ttk.Button(dialog, text="Discard current and create new", command=discard_and_new).pack(pady=5, padx=20, fill=tk.X)
-        ttk.Button(dialog, text="Cancel", command=dialog.destroy).pack(pady=5, padx=20, fill=tk.X)
+        def copy_and_new():
+            self.save_current_sprite()
+            # Keep a copy of current sprite data as template
+            template = self.current_sprite_data.copy()
+            self.current_sprite_data = template
+            self.draw_paint_area()
+            dialog.destroy()
+            self.status_var.set(f"New sprite from template - Row {self.current_row + 1}, Sprite {len(self.sprites[self.current_row]) + 1}")
+
+        ttk.Button(dialog, text="Save current and create new blank", command=save_and_new).pack(pady=3, padx=20, fill=tk.X)
+        ttk.Button(dialog, text="Save current and copy as template", command=copy_and_new).pack(pady=3, padx=20, fill=tk.X)
+        ttk.Button(dialog, text="Discard current and create new", command=discard_and_new).pack(pady=3, padx=20, fill=tk.X)
+        ttk.Button(dialog, text="Cancel", command=dialog.destroy).pack(pady=3, padx=20, fill=tk.X)
 
     def save_current_sprite(self):
         """Save the current sprite to the sprite sheet"""
