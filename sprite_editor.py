@@ -5,7 +5,7 @@ A tool for creating and editing sprite sheets with retro ZX Spectrum-style color
 """
 
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, colorchooser
 from PIL import Image, ImageDraw, ImageTk
 import json
 import os
@@ -44,6 +44,7 @@ class SpriteEditor:
 
         # Drawing state
         self.is_drawing = False
+        self.eraser_mode = False
 
         # Use fixed pixel scale
         self.pixel_scale = self.FIXED_PIXEL_SCALE
@@ -182,6 +183,28 @@ class SpriteEditor:
         self.color_buttons[7].config(relief=tk.SUNKEN, borderwidth=4)
         self.selected_color_index = 7
 
+        # Add eraser button
+        ttk.Separator(color_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
+        eraser_frame = tk.Frame(color_frame, relief=tk.RAISED, borderwidth=3)
+        eraser_frame.pack(side=tk.LEFT, padx=3, pady=5)
+        eraser_canvas = tk.Canvas(eraser_frame, width=60, height=40, highlightthickness=0, bg="#FFFFFF")
+        eraser_canvas.pack()
+        # Draw an X to indicate eraser
+        eraser_canvas.create_line(10, 10, 50, 30, fill="#FF0000", width=2)
+        eraser_canvas.create_line(50, 10, 10, 30, fill="#FF0000", width=2)
+        eraser_canvas.bind("<Button-1>", lambda e: self.select_eraser())
+        self.eraser_button = eraser_frame
+
+        # Add custom color display and picker button
+        self.custom_color_frame = tk.Frame(color_frame, relief=tk.RAISED, borderwidth=3)
+        self.custom_color_frame.pack(side=tk.LEFT, padx=3, pady=5)
+        self.custom_color_canvas = tk.Canvas(self.custom_color_frame, width=60, height=40, highlightthickness=0, bg="#808080")
+        self.custom_color_canvas.pack()
+        self.custom_color_canvas.create_text(30, 20, text="?", fill="#FFFFFF", font=("Arial", 20, "bold"))
+        self.custom_color_canvas.bind("<Button-1>", lambda e: self.pick_custom_color())
+
+        ttk.Button(color_frame, text="Pick Color...", command=self.pick_custom_color).pack(side=tk.LEFT, padx=5)
+
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
         status_bar = ttk.Label(self.root, textvariable=self.status_var, relief=tk.SUNKEN)
@@ -207,13 +230,42 @@ class SpriteEditor:
     def select_color(self, color, index):
         """Select a color from the palette"""
         self.current_color = color
+        self.eraser_mode = False
         # Update button states
         for i, btn in enumerate(self.color_buttons):
             if i == index:
                 btn.config(relief=tk.SUNKEN, borderwidth=4)
             else:
                 btn.config(relief=tk.RAISED, borderwidth=3)
+        self.eraser_button.config(relief=tk.RAISED, borderwidth=3)
+        self.custom_color_frame.config(relief=tk.RAISED, borderwidth=3)
         self.selected_color_index = index
+
+    def select_eraser(self):
+        """Activate eraser mode"""
+        self.eraser_mode = True
+        # Update button states
+        for btn in self.color_buttons:
+            btn.config(relief=tk.RAISED, borderwidth=3)
+        self.eraser_button.config(relief=tk.SUNKEN, borderwidth=4)
+        self.custom_color_frame.config(relief=tk.RAISED, borderwidth=3)
+        self.status_var.set("Eraser mode active")
+
+    def pick_custom_color(self):
+        """Open color picker dialog"""
+        color = colorchooser.askcolor(title="Choose a color")
+        if color[1]:  # color[1] is the hex string
+            self.current_color = color[1]
+            self.eraser_mode = False
+            # Deselect all preset colors and eraser
+            for btn in self.color_buttons:
+                btn.config(relief=tk.RAISED, borderwidth=3)
+            self.eraser_button.config(relief=tk.RAISED, borderwidth=3)
+            # Update custom color display
+            self.custom_color_canvas.delete("all")
+            self.custom_color_canvas.config(bg=color[1])
+            self.custom_color_frame.config(relief=tk.SUNKEN, borderwidth=4)
+            self.status_var.set(f"Custom color selected: {color[1]}")
 
     def draw_paint_area(self):
         """Draw the paint area grid"""
@@ -267,17 +319,25 @@ class SpriteEditor:
         y = event.y // self.pixel_scale
 
         if 0 <= x < self.sprite_size and 0 <= y < self.sprite_size:
-            self.current_sprite_data[(x, y)] = self.current_color
+            if self.eraser_mode:
+                # Delete pixel if in eraser mode
+                if (x, y) in self.current_sprite_data:
+                    del self.current_sprite_data[(x, y)]
+                    # Redraw entire area to show deletion
+                    self.draw_paint_area()
+            else:
+                # Paint pixel with current color
+                self.current_sprite_data[(x, y)] = self.current_color
 
-            # Redraw just this pixel
-            self.paint_canvas.create_rectangle(
-                x * self.pixel_scale + 1,
-                y * self.pixel_scale + 1,
-                (x + 1) * self.pixel_scale,
-                (y + 1) * self.pixel_scale,
-                fill=self.current_color,
-                outline=""
-            )
+                # Redraw just this pixel
+                self.paint_canvas.create_rectangle(
+                    x * self.pixel_scale + 1,
+                    y * self.pixel_scale + 1,
+                    (x + 1) * self.pixel_scale,
+                    (y + 1) * self.pixel_scale,
+                    fill=self.current_color,
+                    outline=""
+                )
 
     def new_sprite(self):
         """Start a new sprite without dialog"""
