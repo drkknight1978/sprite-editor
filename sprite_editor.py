@@ -46,6 +46,10 @@ class SpriteEditor:
         self.is_drawing = False
         self.eraser_mode = False
 
+        # Animation state
+        self.selected_sprites = set()  # Set of (row_idx, sprite_idx) tuples
+        self.selection_mode = False  # Toggle between edit and selection mode
+
         # Use fixed pixel scale
         self.pixel_scale = self.FIXED_PIXEL_SCALE
 
@@ -116,6 +120,12 @@ class SpriteEditor:
         ttk.Button(controls_frame, text="New Row", command=self.new_row).pack(side=tk.LEFT, padx=2)
         ttk.Button(controls_frame, text="Clear", command=self.clear_current_sprite).pack(side=tk.LEFT, padx=2)
 
+        # Animation buttons
+        ttk.Separator(controls_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
+        self.select_mode_button = ttk.Button(controls_frame, text="Select Mode", command=self.toggle_selection_mode)
+        self.select_mode_button.pack(side=tk.LEFT, padx=2)
+        ttk.Button(controls_frame, text="Animate", command=self.open_animation_window).pack(side=tk.LEFT, padx=2)
+
         # Paint canvas
         self.paint_frame = ttk.Frame(left_frame, relief=tk.SUNKEN, borderwidth=2)
         self.paint_frame.pack()
@@ -155,10 +165,16 @@ class SpriteEditor:
             highlightthickness=0
         )
         self.preview_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.preview_canvas.bind("<Button-1>", self.select_sprite_from_sheet)
+
+        # Create a frame inside the canvas to hold sprite frames
+        self.preview_frame = ttk.Frame(self.preview_canvas)
+        self.preview_canvas.create_window((0, 0), window=self.preview_frame, anchor="nw")
 
         preview_scroll_y.config(command=self.preview_canvas.yview)
         preview_scroll_x.config(command=self.preview_canvas.xview)
+
+        # Track sprite frames for selection
+        self.sprite_frames = {}  # Dict of (row_idx, sprite_idx): frame widget
 
         # Bottom - Color palette
         color_frame = ttk.Frame(main_frame)
@@ -436,63 +452,84 @@ class SpriteEditor:
                 self.draw_paint_area()
 
     def update_preview(self):
-        """Update the sprite sheet preview"""
-        self.preview_canvas.delete("all")
+        """Update the sprite sheet preview using individual frames for each sprite"""
+        # Clear existing sprite frames
+        for widget in self.preview_frame.winfo_children():
+            widget.destroy()
+        self.sprite_frames.clear()
 
         if not any(self.sprites):
             return
 
-        # Calculate preview scale to fit 10 sprites nicely (with spacing)
-        # Available width: ~430 pixels (450 - margins)
-        # For 10 sprites: (430 - margins - spacing) / (10 * sprite_size)
-        available_width = 430
-        sprite_spacing = 2
-        margins = 20
+        # Calculate preview scale
+        available_width = 630  # Adjusted for wider preview
+        sprite_spacing = 4
+        margins = 10
         preview_scale = max(1, int((available_width - margins - (self.MAX_SPRITES_PER_ROW - 1) * sprite_spacing) / (self.MAX_SPRITES_PER_ROW * self.sprite_size)))
 
-        y_offset = 10
-        max_width = 0
-
+        row_frame_idx = 0
         for row_idx, row in enumerate(self.sprites):
             if not row:
                 continue
 
-            x_offset = 10
+            # Create a frame for this row
+            row_frame = ttk.Frame(self.preview_frame)
+            row_frame.grid(row=row_frame_idx, column=0, sticky="w", padx=5, pady=2)
+            row_frame_idx += 1
 
             for sprite_idx, sprite_data in enumerate(row):
-                # Draw sprite
+                sprite_key = (row_idx, sprite_idx)
+
+                # Create outer frame for border effect
+                outer_frame = tk.Frame(row_frame, relief=tk.RAISED, borderwidth=1)
+                outer_frame.grid(row=0, column=sprite_idx, padx=2, pady=2)
+
+                # Create canvas for sprite
+                sprite_size_px = self.sprite_size * preview_scale
+                sprite_canvas = tk.Canvas(outer_frame, width=sprite_size_px, height=sprite_size_px,
+                                         bg="#000000", highlightthickness=0)
+                sprite_canvas.pack()
+
+                # Draw sprite pixels
                 for (x, y), color in sprite_data.items():
                     if x < self.sprite_size and y < self.sprite_size:
-                        self.preview_canvas.create_rectangle(
-                            x_offset + x * preview_scale,
-                            y_offset + y * preview_scale,
-                            x_offset + (x + 1) * preview_scale,
-                            y_offset + (y + 1) * preview_scale,
+                        sprite_canvas.create_rectangle(
+                            x * preview_scale,
+                            y * preview_scale,
+                            (x + 1) * preview_scale,
+                            (y + 1) * preview_scale,
                             fill=color,
-                            outline="",
-                            tags=f"sprite_{row_idx}_{sprite_idx}"
+                            outline=""
                         )
 
-                # Draw border around sprite
-                self.preview_canvas.create_rectangle(
-                    x_offset - 1,
-                    y_offset - 1,
-                    x_offset + self.sprite_size * preview_scale + 1,
-                    y_offset + self.sprite_size * preview_scale + 1,
-                    outline="#666666",
-                    tags=f"sprite_{row_idx}_{sprite_idx}"
-                )
+                # Update border based on selection
+                if sprite_key in self.selected_sprites:
+                    outer_frame.config(relief=tk.SUNKEN, borderwidth=3, bg="#FF0000", highlightbackground="#FF0000", highlightthickness=2)
+                else:
+                    outer_frame.config(relief=tk.RAISED, borderwidth=1, bg="#666666", highlightthickness=0)
 
-                x_offset += self.sprite_size * preview_scale + sprite_spacing
+                # Bind click events
+                def make_click_handler(r_idx, s_idx, frame):
+                    def handler(event=None):
+                        if self.selection_mode:
+                            self.toggle_sprite_for_animation(r_idx, s_idx)
+                        else:
+                            self.load_sprite_from_sheet(r_idx, s_idx)
+                    return handler
 
-            max_width = max(max_width, x_offset)
-            y_offset += self.sprite_size * preview_scale + sprite_spacing
+                click_handler = make_click_handler(row_idx, sprite_idx, outer_frame)
+                sprite_canvas.bind("<Button-1>", click_handler)
+                outer_frame.bind("<Button-1>", click_handler)
+
+                # Store reference
+                self.sprite_frames[sprite_key] = outer_frame
 
         # Update scroll region
-        self.preview_canvas.config(scrollregion=(0, 0, max_width + 10, y_offset + 10))
+        self.preview_frame.update_idletasks()
+        self.preview_canvas.config(scrollregion=self.preview_canvas.bbox("all"))
 
-    def select_sprite_from_sheet(self, event):
-        """Select a sprite from the sheet preview"""
+    def select_or_toggle_sprite(self, event):
+        """Select or toggle sprite - uses selection mode flag"""
         canvas_x = self.preview_canvas.canvasx(event.x)
         canvas_y = self.preview_canvas.canvasy(event.y)
 
@@ -505,7 +542,80 @@ class SpriteEditor:
                     if len(parts) == 3:
                         row_idx = int(parts[1])
                         sprite_idx = int(parts[2])
-                        self.load_sprite_from_sheet(row_idx, sprite_idx)
+
+                        if self.selection_mode:
+                            # Toggle selection for animation
+                            sprite_key = (row_idx, sprite_idx)
+                            if sprite_key in self.selected_sprites:
+                                self.selected_sprites.remove(sprite_key)
+                                self.status_var.set(f"Sprite deselected - {len(self.selected_sprites)} sprites selected")
+                            else:
+                                self.selected_sprites.add(sprite_key)
+                                self.status_var.set(f"Sprite selected - {len(self.selected_sprites)} sprites selected")
+                            self.update_preview()
+                        else:
+                            # Normal click - load sprite into editor
+                            self.load_sprite_from_sheet(row_idx, sprite_idx)
+                        return
+
+    def toggle_selection_mode(self):
+        """Toggle between edit mode and selection mode for animation"""
+        self.selection_mode = not self.selection_mode
+        if self.selection_mode:
+            self.select_mode_button.config(text="Edit Mode", style="Accent.TButton")
+            self.status_var.set(f"Selection mode active - Click sprites to select for animation ({len(self.selected_sprites)} selected)")
+        else:
+            self.select_mode_button.config(text="Select Mode")
+            self.status_var.set(f"Edit mode active - {len(self.selected_sprites)} sprites selected for animation")
+
+    def toggle_sprite_for_animation(self, row_idx, sprite_idx):
+        """Toggle a sprite's selection state for animation"""
+        sprite_key = (row_idx, sprite_idx)
+
+        # Toggle selection
+        if sprite_key in self.selected_sprites:
+            self.selected_sprites.remove(sprite_key)
+        else:
+            self.selected_sprites.add(sprite_key)
+
+        # Update the visual state of the frame
+        if sprite_key in self.sprite_frames:
+            frame = self.sprite_frames[sprite_key]
+            if sprite_key in self.selected_sprites:
+                frame.config(relief=tk.SUNKEN, borderwidth=3, bg="#FF0000", highlightbackground="#FF0000", highlightthickness=2)
+            else:
+                frame.config(relief=tk.RAISED, borderwidth=1, bg="#666666", highlightthickness=0)
+
+        # Update status bar
+        if self.selection_mode:
+            self.status_var.set(f"Selection mode active - Click sprites to select for animation ({len(self.selected_sprites)} selected)")
+        else:
+            self.status_var.set(f"Edit mode active - {len(self.selected_sprites)} sprites selected for animation")
+
+    def toggle_sprite_selection(self, event):
+        """Toggle sprite selection for animation - shift+click"""
+        canvas_x = self.preview_canvas.canvasx(event.x)
+        canvas_y = self.preview_canvas.canvasy(event.y)
+
+        items = self.preview_canvas.find_overlapping(canvas_x, canvas_y, canvas_x, canvas_y)
+        for item in items:
+            tags = self.preview_canvas.gettags(item)
+            for tag in tags:
+                if tag.startswith("sprite_"):
+                    parts = tag.split("_")
+                    if len(parts) == 3:
+                        row_idx = int(parts[1])
+                        sprite_idx = int(parts[2])
+
+                        # Toggle selection for animation
+                        sprite_key = (row_idx, sprite_idx)
+                        if sprite_key in self.selected_sprites:
+                            self.selected_sprites.remove(sprite_key)
+                            self.status_var.set(f"Sprite deselected - {len(self.selected_sprites)} sprites selected for animation")
+                        else:
+                            self.selected_sprites.add(sprite_key)
+                            self.status_var.set(f"Sprite selected - {len(self.selected_sprites)} sprites selected for animation")
+                        self.update_preview()  # Redraw to show selection
                         return
 
     def load_sprite_from_sheet(self, row_idx, sprite_idx):
@@ -666,6 +776,103 @@ class SpriteEditor:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load file: {e}")
+
+    def open_animation_window(self):
+        """Open the animation window"""
+        if not self.selected_sprites:
+            messagebox.showinfo("No Sprites Selected", "Please shift+click on sprites in the preview to select them for animation.")
+            return
+
+        # Create animation window
+        anim_window = tk.Toplevel(self.root)
+        anim_window.title("Sprite Animation")
+        anim_window.geometry("600x500")
+
+        # Main frame
+        main_frame = ttk.Frame(anim_window)
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        # Animation canvas
+        canvas_frame = ttk.Frame(main_frame, relief=tk.SUNKEN, borderwidth=2)
+        canvas_frame.pack(pady=(0, 10))
+
+        # Make canvas show sprites at 4x scale
+        display_scale = 4
+        canvas_size = self.sprite_size * display_scale
+        anim_canvas = tk.Canvas(canvas_frame, width=canvas_size, height=canvas_size, bg="#000000", highlightthickness=0)
+        anim_canvas.pack()
+
+        # FPS control frame
+        control_frame = ttk.Frame(main_frame)
+        control_frame.pack(fill=tk.X, pady=(0, 10))
+
+        ttk.Label(control_frame, text="Animation Speed (FPS):").pack(side=tk.LEFT, padx=5)
+
+        fps_var = tk.IntVar(value=25)
+        fps_label = ttk.Label(control_frame, text="25 FPS")
+        fps_label.pack(side=tk.RIGHT, padx=5)
+
+        def update_fps_label(value):
+            fps_label.config(text=f"{value} FPS")
+
+        fps_slider = ttk.Scale(control_frame, from_=1, to=60, variable=fps_var, orient=tk.HORIZONTAL, command=lambda v: update_fps_label(int(float(v))))
+        fps_slider.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+
+        # Animation state
+        current_frame = [0]  # Use list to make it mutable in closure
+        animation_id = [None]
+
+        # Get selected sprites in order (sorted by row, then by sprite index)
+        sorted_sprites = sorted(self.selected_sprites)
+        sprite_frames = []
+        for row_idx, sprite_idx in sorted_sprites:
+            if row_idx < len(self.sprites) and sprite_idx < len(self.sprites[row_idx]):
+                sprite_frames.append(self.sprites[row_idx][sprite_idx])
+
+        def draw_frame():
+            """Draw the current animation frame"""
+            if not sprite_frames:
+                return
+
+            anim_canvas.delete("all")
+            sprite_data = sprite_frames[current_frame[0]]
+
+            # Draw sprite pixels
+            for (x, y), color in sprite_data.items():
+                if x < self.sprite_size and y < self.sprite_size:
+                    anim_canvas.create_rectangle(
+                        x * display_scale,
+                        y * display_scale,
+                        (x + 1) * display_scale,
+                        (y + 1) * display_scale,
+                        fill=color,
+                        outline=""
+                    )
+
+        def animate():
+            """Animation loop"""
+            if not sprite_frames:
+                return
+
+            draw_frame()
+
+            # Move to next frame
+            current_frame[0] = (current_frame[0] + 1) % len(sprite_frames)
+
+            # Schedule next frame
+            delay = int(1000 / fps_var.get())  # Convert FPS to milliseconds
+            animation_id[0] = anim_window.after(delay, animate)
+
+        def stop_animation():
+            """Stop animation when window closes"""
+            if animation_id[0]:
+                anim_window.after_cancel(animation_id[0])
+
+        # Start animation
+        animate()
+
+        # Stop animation when window is closed
+        anim_window.protocol("WM_DELETE_WINDOW", lambda: (stop_animation(), anim_window.destroy()))
 
 
 def main():
