@@ -1,0 +1,16 @@
+[project]
+name = "sprite-editor"
+version = "0.1.0"
+description = "A retro-style sprite sheet editor with ZX Spectrum color palette"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "pillow>=10.0.0",
+]
+
+[project.scripts]
+sprite-editor = "sprite_editor:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
