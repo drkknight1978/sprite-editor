@@ -41,6 +41,7 @@ class SpriteEditor:
         self.current_row = 0
         self.current_sprite_data = {}  # Dict of (x, y): color
         self.filename = None
+        self.loaded_sprite_position = None  # Track (row_idx, sprite_idx) of loaded sprite for updating
 
         # Drawing state
         self.is_drawing = False
@@ -61,7 +62,7 @@ class SpriteEditor:
         """Update window size to fit the fixed-size grid"""
         # Calculate based on fixed grid size
         canvas_size = self.sprite_size * self.pixel_scale
-        preview_width = 700  # 675 + some padding for scrollbars
+        preview_width = 900  # Wider to show full sprite sheet (10 sprites per row)
         controls_height = 200
         padding = 100
 
@@ -117,6 +118,8 @@ class SpriteEditor:
         # Sprite management buttons
         ttk.Separator(controls_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10)
         ttk.Button(controls_frame, text="New Sprite", command=self.new_sprite_dialog).pack(side=tk.LEFT, padx=2)
+        ttk.Button(controls_frame, text="Update Sprite", command=self.update_sprite).pack(side=tk.LEFT, padx=2)
+        ttk.Button(controls_frame, text="Delete Sprite", command=self.delete_sprite).pack(side=tk.LEFT, padx=2)
         ttk.Button(controls_frame, text="New Row", command=self.new_row).pack(side=tk.LEFT, padx=2)
         ttk.Button(controls_frame, text="Clear", command=self.clear_current_sprite).pack(side=tk.LEFT, padx=2)
 
@@ -159,7 +162,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=675,  # 1.5x the original 450
+            width=875,  # Wider to accommodate full sprite sheet
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
@@ -362,6 +365,7 @@ class SpriteEditor:
     def new_sprite(self):
         """Start a new sprite without dialog"""
         self.current_sprite_data = {}
+        self.loaded_sprite_position = None  # Clear loaded sprite tracking
         self.draw_paint_area()
         self.status_var.set(f"New sprite - Row {self.current_row + 1}, Sprite {len(self.sprites[self.current_row]) + 1}")
 
@@ -420,6 +424,67 @@ class SpriteEditor:
         self.update_preview()
         self.status_var.set(f"Sprite saved to row {self.current_row + 1}")
 
+    def update_sprite(self):
+        """Update a previously loaded sprite with current changes"""
+        if self.loaded_sprite_position is None:
+            messagebox.showinfo("No Sprite Loaded", "Please load a sprite from the sheet first by clicking on it in the preview.")
+            return
+
+        if not self.current_sprite_data:
+            messagebox.showwarning("Empty Sprite", "Current sprite is empty. Use 'Delete Sprite' to remove it instead.")
+            return
+
+        row_idx, sprite_idx = self.loaded_sprite_position
+
+        # Verify the position still exists
+        if row_idx >= len(self.sprites) or sprite_idx >= len(self.sprites[row_idx]):
+            messagebox.showerror("Error", "The loaded sprite position no longer exists.")
+            self.loaded_sprite_position = None
+            return
+
+        # Update the sprite in place
+        self.sprites[row_idx][sprite_idx] = self.current_sprite_data.copy()
+        self.update_preview()
+        self.status_var.set(f"Updated sprite at row {row_idx + 1}, position {sprite_idx + 1}")
+
+    def delete_sprite(self):
+        """Delete a sprite and reorder the row to fill the gap"""
+        if self.loaded_sprite_position is None:
+            messagebox.showinfo("No Sprite Loaded", "Please load a sprite from the sheet first by clicking on it in the preview.")
+            return
+
+        row_idx, sprite_idx = self.loaded_sprite_position
+
+        # Verify the position still exists
+        if row_idx >= len(self.sprites) or sprite_idx >= len(self.sprites[row_idx]):
+            messagebox.showerror("Error", "The loaded sprite position no longer exists.")
+            self.loaded_sprite_position = None
+            return
+
+        # Confirm deletion
+        if not messagebox.askyesno("Delete Sprite", f"Delete sprite at row {row_idx + 1}, position {sprite_idx + 1}?"):
+            return
+
+        # Remove the sprite
+        del self.sprites[row_idx][sprite_idx]
+
+        # If row is now empty, remove it
+        if not self.sprites[row_idx]:
+            del self.sprites[row_idx]
+            # Adjust current_row if needed
+            if self.current_row >= len(self.sprites):
+                self.current_row = max(0, len(self.sprites) - 1)
+                if not self.sprites:
+                    self.sprites = [[]]
+                    self.current_row = 0
+
+        # Clear the loaded position and current sprite
+        self.loaded_sprite_position = None
+        self.current_sprite_data = {}
+        self.draw_paint_area()
+        self.update_preview()
+        self.status_var.set(f"Deleted sprite - row reordered")
+
     def new_row(self):
         """Start a new row of sprites"""
         # Save current sprite if it has data
@@ -462,7 +527,7 @@ class SpriteEditor:
             return
 
         # Calculate preview scale
-        available_width = 630  # Adjusted for wider preview
+        available_width = 830  # Wider to show full sprite sheet without scrolling
         sprite_spacing = 4
         margins = 10
         preview_scale = max(1, int((available_width - margins - (self.MAX_SPRITES_PER_ROW - 1) * sprite_spacing) / (self.MAX_SPRITES_PER_ROW * self.sprite_size)))
@@ -623,8 +688,9 @@ class SpriteEditor:
         if row_idx < len(self.sprites) and sprite_idx < len(self.sprites[row_idx]):
             sprite_data = self.sprites[row_idx][sprite_idx]
             self.current_sprite_data = sprite_data.copy()
+            self.loaded_sprite_position = (row_idx, sprite_idx)  # Track which sprite is loaded
             self.draw_paint_area()
-            self.status_var.set(f"Loaded sprite from row {row_idx + 1}, position {sprite_idx + 1}")
+            self.status_var.set(f"Loaded sprite from row {row_idx + 1}, position {sprite_idx + 1} (use 'Update Sprite' to save changes)")
 
     def new_file(self):
         """Create a new file"""
