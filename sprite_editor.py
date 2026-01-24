@@ -28,12 +28,11 @@ class SpriteEditor:
 
     SPRITE_SIZES = [16, 32, 64]
     MAX_SPRITES_PER_ROW = 10
-    PIXEL_SCALE = 16  # How many screen pixels per sprite pixel in paint area
+    FIXED_PIXEL_SCALE = 16  # Fixed scale - pixels stay this size
 
     def __init__(self, root):
         self.root = root
         self.root.title("Sprite Sheet Editor")
-        self.root.geometry("1200x800")
 
         # State variables
         self.sprite_size = 32
@@ -46,8 +45,25 @@ class SpriteEditor:
         # Drawing state
         self.is_drawing = False
 
+        # Use fixed pixel scale
+        self.pixel_scale = self.FIXED_PIXEL_SCALE
+
         self.setup_ui()
+        self.update_window_size()
         self.new_sprite()
+
+    def update_window_size(self):
+        """Update window size to fit the fixed-size grid"""
+        # Calculate based on fixed grid size
+        canvas_size = self.sprite_size * self.pixel_scale
+        preview_width = 500
+        controls_height = 200
+        padding = 100
+
+        window_width = canvas_size + preview_width + padding
+        window_height = canvas_size + controls_height + padding
+
+        self.root.geometry(f"{window_width}x{window_height}")
 
     def setup_ui(self):
         """Set up the user interface"""
@@ -184,7 +200,9 @@ class SpriteEditor:
                     return
             self.sprite_size = new_size
             self.current_sprite_data = {}
+            self.update_window_size()
             self.draw_paint_area()
+            self.update_preview()
 
     def select_color(self, color, index):
         """Select a color from the palette"""
@@ -201,19 +219,19 @@ class SpriteEditor:
         """Draw the paint area grid"""
         self.paint_canvas.delete("all")
 
-        canvas_size = self.sprite_size * self.PIXEL_SCALE
+        canvas_size = self.sprite_size * self.pixel_scale
         self.paint_canvas.config(width=canvas_size, height=canvas_size)
 
         # Draw grid
         for x in range(self.sprite_size + 1):
-            x_pos = x * self.PIXEL_SCALE
+            x_pos = x * self.pixel_scale
             self.paint_canvas.create_line(
                 x_pos, 0, x_pos, canvas_size,
                 fill="#333333", width=1
             )
 
         for y in range(self.sprite_size + 1):
-            y_pos = y * self.PIXEL_SCALE
+            y_pos = y * self.pixel_scale
             self.paint_canvas.create_line(
                 0, y_pos, canvas_size, y_pos,
                 fill="#333333", width=1
@@ -223,10 +241,10 @@ class SpriteEditor:
         for (x, y), color in self.current_sprite_data.items():
             if x < self.sprite_size and y < self.sprite_size:
                 self.paint_canvas.create_rectangle(
-                    x * self.PIXEL_SCALE + 1,
-                    y * self.PIXEL_SCALE + 1,
-                    (x + 1) * self.PIXEL_SCALE,
-                    (y + 1) * self.PIXEL_SCALE,
+                    x * self.pixel_scale + 1,
+                    y * self.pixel_scale + 1,
+                    (x + 1) * self.pixel_scale,
+                    (y + 1) * self.pixel_scale,
                     fill=color,
                     outline=""
                 )
@@ -245,18 +263,18 @@ class SpriteEditor:
         if not self.is_drawing:
             return
 
-        x = event.x // self.PIXEL_SCALE
-        y = event.y // self.PIXEL_SCALE
+        x = event.x // self.pixel_scale
+        y = event.y // self.pixel_scale
 
         if 0 <= x < self.sprite_size and 0 <= y < self.sprite_size:
             self.current_sprite_data[(x, y)] = self.current_color
 
             # Redraw just this pixel
             self.paint_canvas.create_rectangle(
-                x * self.PIXEL_SCALE + 1,
-                y * self.PIXEL_SCALE + 1,
-                (x + 1) * self.PIXEL_SCALE,
-                (y + 1) * self.PIXEL_SCALE,
+                x * self.pixel_scale + 1,
+                y * self.pixel_scale + 1,
+                (x + 1) * self.pixel_scale,
+                (y + 1) * self.pixel_scale,
                 fill=self.current_color,
                 outline=""
             )
