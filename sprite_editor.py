@@ -181,7 +181,7 @@ class SpriteEditor:
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
         )
-        self.preview_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.preview_canvas.pack(side=tk.LEFT, fill=tk.Y, expand=False)
 
         # Create a frame inside the canvas to hold sprite frames
         self.preview_frame = ttk.Frame(self.preview_canvas)
