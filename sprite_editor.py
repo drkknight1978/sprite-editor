@@ -67,9 +67,9 @@ class SpriteEditor:
         # For 32x32 sprites: preview_scale is typically 2, so each sprite is 64px
         # 10 sprites × 64px + 9 gaps × 4px + margins = ~700px minimum
         # Add extra space for borders, scrollbars, and frame padding
-        preview_width = 1000  # Ensure full sprite sheet is visible
+        preview_width = 1100  # Ensure full sprite sheet is visible
         controls_height = 200
-        padding = 150  # Extra padding for scrollbars, borders, and spacing
+        padding = 180  # Extra padding for scrollbars, borders, and spacing
 
         window_width = canvas_size + preview_width + padding
         window_height = canvas_size + controls_height + padding
@@ -169,7 +169,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=950,  # Wide enough to show full sprite sheet (10 sprites per row)
+            width=1020,  # Wide enough to show full sprite sheet (10 sprites per row)
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
@@ -534,7 +534,7 @@ class SpriteEditor:
             return
 
         # Calculate preview scale
-        available_width = 830  # Wider to show full sprite sheet without scrolling
+        available_width = 900  # Wide enough for full sprite sheet without scrolling
         sprite_spacing = 4
         margins = 10
         preview_scale = max(1, int((available_width - margins - (self.MAX_SPRITES_PER_ROW - 1) * sprite_spacing) / (self.MAX_SPRITES_PER_ROW * self.sprite_size)))
