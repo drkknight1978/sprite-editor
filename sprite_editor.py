@@ -60,22 +60,29 @@ class SpriteEditor:
 
     def update_window_size(self):
         """Update window size to fit the fixed-size grid"""
-        # Calculate based on fixed grid size
-        canvas_size = self.sprite_size * self.pixel_scale
+        # Paint canvas width
+        paint_canvas_width = self.sprite_size * self.pixel_scale  # e.g., 32 * 16 = 512px
 
-        # Calculate required width for full sprite sheet preview (10 sprites per row)
-        # For 32x32 sprites: preview_scale is typically 2, so each sprite is 64px
-        # 10 sprites × 64px + 9 gaps × 4px + margins = ~700px minimum
-        # Add extra space for borders, scrollbars, and frame padding
-        preview_width = 1100  # Ensure full sprite sheet is visible
+        # Sprite sheet width calculation:
+        # For 32x32 sprites, preview_scale = 2, so each sprite = 64px
+        # 10 sprites * 64px = 640px
+        # 9 gaps * 4px spacing = 36px
+        # Margins and frame borders = ~100px
+        # Total sprite sheet content = ~776px
+        sprite_sheet_width = 800  # Actual content width needed
+
+        # Additional UI elements
+        scrollbar_width = 20
+        spacing_between_sections = 10
+        window_padding = 20  # 10px each side
+
+        # Total window width = paint_canvas + sprite_sheet + scrollbar + spacing + padding
+        window_width = paint_canvas_width + sprite_sheet_width + scrollbar_width + spacing_between_sections + window_padding
+
         controls_height = 200
-        padding = 180  # Extra padding for scrollbars, borders, and spacing
-
-        window_width = canvas_size + preview_width + padding
-        window_height = canvas_size + controls_height + padding
+        window_height = paint_canvas_width + controls_height + 120
 
         self.root.geometry(f"{window_width}x{window_height}")
-        # Force window to update after geometry change
         self.root.update_idletasks()
 
     def setup_ui(self):
@@ -169,7 +176,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=1020,  # Wide enough to show full sprite sheet (10 sprites per row)
+            width=800,  # Match sprite sheet content width
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
@@ -533,8 +540,8 @@ class SpriteEditor:
         if not any(self.sprites):
             return
 
-        # Calculate preview scale
-        available_width = 900  # Wide enough for full sprite sheet without scrolling
+        # Calculate preview scale based on canvas width
+        available_width = 800  # Match preview canvas width
         sprite_spacing = 4
         margins = 10
         preview_scale = max(1, int((available_width - margins - (self.MAX_SPRITES_PER_ROW - 1) * sprite_spacing) / (self.MAX_SPRITES_PER_ROW * self.sprite_size)))
