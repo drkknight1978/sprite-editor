@@ -60,25 +60,18 @@ class SpriteEditor:
 
     def update_window_size(self):
         """Update window size to fit the fixed-size grid"""
-        # Paint canvas width
-        paint_canvas_width = self.sprite_size * self.pixel_scale  # e.g., 32 * 16 = 512px
-
-        # Sprite sheet width calculation:
-        # For 32x32 sprites, preview_scale = 2, so each sprite = 64px
-        # 10 sprites * 64px = 640px
-        # 9 gaps * 4px spacing = 36px
-        # Margins and frame borders = ~100px
-        # Total sprite sheet content = ~776px
+        # Use 64x64 sprite size as baseline for consistent window width
+        max_paint_canvas_width = 64 * self.pixel_scale  # 64 * 16 = 1024px
         sprite_sheet_width = 900  # Canvas width to show all sprites without scrolling
-
-        # Additional UI elements (minimal padding since canvas is now fixed width)
         window_padding = 50  # Account for borders, scrollbars, and margins
 
-        # Total window width = paint_canvas + sprite_sheet + minimal padding
-        window_width = paint_canvas_width + sprite_sheet_width + window_padding
+        # Fixed window width based on largest sprite size (64x64)
+        window_width = max_paint_canvas_width + sprite_sheet_width + window_padding
 
+        # Height varies based on actual sprite size
+        paint_canvas_height = self.sprite_size * self.pixel_scale
         controls_height = 200
-        window_height = paint_canvas_width + controls_height + 120
+        window_height = paint_canvas_height + controls_height + 120
 
         self.root.geometry(f"{window_width}x{window_height}")
         self.root.update_idletasks()
