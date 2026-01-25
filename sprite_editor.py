@@ -71,13 +71,11 @@ class SpriteEditor:
         # Total sprite sheet content = ~776px
         sprite_sheet_width = 800  # Actual content width needed
 
-        # Additional UI elements
-        scrollbar_width = 20
-        spacing_between_sections = 10
-        window_padding = 20  # 10px each side
+        # Additional UI elements (minimal padding since canvas is now fixed width)
+        window_padding = 50  # Account for borders, scrollbars, and margins
 
-        # Total window width = paint_canvas + sprite_sheet + scrollbar + spacing + padding
-        window_width = paint_canvas_width + sprite_sheet_width + scrollbar_width + spacing_between_sections + window_padding
+        # Total window width = paint_canvas + sprite_sheet + minimal padding
+        window_width = paint_canvas_width + sprite_sheet_width + window_padding
 
         controls_height = 200
         window_height = paint_canvas_width + controls_height + 120
