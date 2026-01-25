@@ -62,9 +62,14 @@ class SpriteEditor:
         """Update window size to fit the fixed-size grid"""
         # Calculate based on fixed grid size
         canvas_size = self.sprite_size * self.pixel_scale
-        preview_width = 920  # Wider to show full sprite sheet (10 sprites per row)
+
+        # Calculate required width for full sprite sheet preview (10 sprites per row)
+        # For 32x32 sprites: preview_scale is typically 2, so each sprite is 64px
+        # 10 sprites × 64px + 9 gaps × 4px + margins = ~700px minimum
+        # Add extra space for borders, scrollbars, and frame padding
+        preview_width = 1000  # Ensure full sprite sheet is visible
         controls_height = 200
-        padding = 120  # Extra padding for scrollbars and borders
+        padding = 150  # Extra padding for scrollbars, borders, and spacing
 
         window_width = canvas_size + preview_width + padding
         window_height = canvas_size + controls_height + padding
@@ -164,7 +169,7 @@ class SpriteEditor:
         self.preview_canvas = tk.Canvas(
             preview_container,
             bg="#CCCCCC",
-            width=875,  # Wider to accommodate full sprite sheet
+            width=950,  # Wide enough to show full sprite sheet (10 sprites per row)
             yscrollcommand=preview_scroll_y.set,
             xscrollcommand=preview_scroll_x.set,
             highlightthickness=0
